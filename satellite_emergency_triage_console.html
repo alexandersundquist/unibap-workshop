@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Satellite Emergency Triage Console</title>
+    <style>
+        :root {
+            --bg: #090b10;
+            --panel: #11151d;
+            --text: #e6edf6;
+            --muted: #8b98a9;
+            --line: #273142;
+            --accent: #7dd3fc;
+            --accent2: #38bdf8;
+            --red: #ef4444;
+            --amber: #f59e0b;
+            --green: #22c55e;
+            --shadow: 0 18px 50px rgba(0, 0, 0, .35);
+            --radius: 18px
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(circle at top left, rgba(56, 189, 248, .12), transparent 34rem), radial-gradient(circle at 78% 12%, rgba(34, 197, 94, .08), transparent 26rem), var(--bg);
+            color: var(--text);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            line-height: 1.45
+        }
+
+        button, input, select {
+            font: inherit
+        }
+
+        .app {
+            width: min(1220px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 32px 0 48px
+        }
+
+        header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 20px
+        }
+
+        h1 {
+            margin: 0;
+            letter-spacing: -.04em;
+            font-size: clamp(28px, 4vw, 46px);
+            line-height: 1
+        }
+
+        .subtitle {
+            margin: 10px 0 0;
+            color: var(--muted);
+            max-width: 800px
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            margin-top: 4px;
+            padding: 8px 12px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--muted);
+            background: rgba(17, 21, 29, .72);
+            font-size: 13px
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 99px;
+            background: var(--accent);
+            box-shadow: 0 0 18px var(--accent)
+        }
+
+        .panel {
+            background: rgba(17, 21, 29, .82);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px)
+        }
+
+        .config {
+            display: grid;
+            grid-template-columns:minmax(220px, 1fr) minmax(220px, 1fr) auto auto;
+            gap: 14px;
+            padding: 16px;
+            margin-bottom: 14px;
+            align-items: end
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase
+        }
+
+        input, select {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 13px;
+            background: #0b0f16;
+            color: var(--text);
+            outline: none;
+            padding: 12px 13px;
+            transition: border-color .16s ease, box-shadow .16s ease, background .16s ease
+        }
+
+        input:focus, select:focus {
+            border-color: rgba(125, 211, 252, .72);
+            box-shadow: 0 0 0 4px rgba(56, 189, 248, .12);
+            background: #0d121a
+        }
+
+        .mono {
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace
+        }
+
+        .mode-toggle {
+            display: grid;
+            grid-template-columns:repeat(2, 1fr);
+            min-width: 440px;
+            padding: 4px;
+            border: 1px solid var(--line);
+            border-radius: 15px;
+            background: #0b0f16
+        }
+
+        .mode-btn, .run-btn, .chip {
+            border: 0;
+            cursor: pointer;
+            color: var(--text);
+            transition: transform .12s ease, background .16s ease, border-color .16s ease, opacity .16s ease
+        }
+
+        .mode-btn {
+            padding: 10px 12px;
+            border-radius: 11px;
+            background: transparent;
+            color: var(--muted);
+            font-weight: 800;
+            font-size: 12px
+        }
+
+        .mode-btn.active {
+            color: #061018;
+            background: linear-gradient(135deg, var(--accent), var(--accent2))
+        }
+
+        .search-panel {
+            padding: 16px;
+            margin-bottom: 14px
+        }
+
+        .search-row {
+            display: grid;
+            grid-template-columns:1fr auto;
+            gap: 12px
+        }
+
+        .query-input {
+            font-size: 16px;
+            padding: 14px 15px
+        }
+
+        .run-btn {
+            min-width: 118px;
+            border-radius: 14px;
+            padding: 0 22px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #061018;
+            font-weight: 900
+        }
+
+        .run-btn:hover, .chip:hover, .mode-btn:hover {
+            transform: translateY(-1px)
+        }
+
+        .run-btn:disabled {
+            opacity: .56;
+            cursor: not-allowed;
+            transform: none
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px
+        }
+
+        .chip {
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: rgba(21, 27, 37, .92);
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .chip:hover {
+            color: var(--text);
+            border-color: rgba(125, 211, 252, .42)
+        }
+
+        .error, .notice {
+            display: none;
+            margin: 0 0 14px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: 13px
+        }
+
+        .error {
+            border: 1px solid rgba(239, 68, 68, .52);
+            color: #fecaca;
+            background: rgba(127, 29, 29, .32)
+        }
+
+        .notice {
+            border: 1px solid rgba(125, 211, 252, .28);
+            color: #bae6fd;
+            background: rgba(14, 116, 144, .14)
+        }
+
+        .error.show, .notice.show {
+            display: block
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns:repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 14px
+        }
+
+        .stat {
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(17, 21, 29, .68)
+        }
+
+        .stat-value {
+            display: block;
+            font-size: 28px;
+            line-height: 1;
+            font-weight: 900;
+            letter-spacing: -.04em
+        }
+
+        .stat-label {
+            display: block;
+            margin-top: 6px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: .08em;
+            text-transform: uppercase
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));
+            gap: 14px
+        }
+
+        .card {
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: rgba(17, 21, 29, .86);
+            min-height: 388px;
+            transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease
+        }
+
+        .card:hover {
+            transform: translateY(-2px)
+        }
+
+        .card.red {
+            border-color: rgba(239, 68, 68, .75);
+            box-shadow: 0 0 0 1px rgba(239, 68, 68, .06), var(--shadow)
+        }
+
+        .card.amber {
+            border-color: rgba(245, 158, 11, .75);
+            box-shadow: 0 0 0 1px rgba(245, 158, 11, .06), var(--shadow)
+        }
+
+        .card.green {
+            border-color: rgba(34, 197, 94, .75);
+            box-shadow: 0 0 0 1px rgba(34, 197, 94, .06), var(--shadow)
+        }
+
+        .image-wrap {
+            position: relative;
+            aspect-ratio: 1/1;
+            background: linear-gradient(135deg, #0b0f16, #151b25);
+            border-bottom: 1px solid var(--line)
+        }
+
+        .image-wrap img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover
+        }
+
+        .rank {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            padding: 5px 8px;
+            border-radius: 999px;
+            color: var(--text);
+            background: rgba(0, 0, 0, .58);
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: 12px;
+            backdrop-filter: blur(8px)
+        }
+
+        .card-body {
+            padding: 13px
+        }
+
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: var(--muted);
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: 12px;
+            margin-bottom: 12px
+        }
+
+        .filename {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .analysis {
+            min-height: 58px;
+            color: var(--muted);
+            font-size: 14px
+        }
+
+        .analyzing {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted)
+        }
+
+        .spinner {
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(139, 152, 169, .28);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .9s linear infinite
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 8px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 12px;
+            letter-spacing: .05em;
+            margin-bottom: 9px
+        }
+
+        .badge.red {
+            color: #fecaca;
+            background: rgba(239, 68, 68, .13);
+            border: 1px solid rgba(239, 68, 68, .42)
+        }
+
+        .badge.amber {
+            color: #fde68a;
+            background: rgba(245, 158, 11, .13);
+            border: 1px solid rgba(245, 158, 11, .42)
+        }
+
+        .badge.green {
+            color: #bbf7d0;
+            background: rgba(34, 197, 94, .13);
+            border: 1px solid rgba(34, 197, 94, .42)
+        }
+
+        .finding {
+            margin: 0;
+            color: var(--text)
+        }
+
+        .empty {
+            grid-column: 1/-1;
+            padding: 34px;
+            text-align: center;
+            color: var(--muted);
+            border: 1px dashed var(--line);
+            border-radius: var(--radius);
+            background: rgba(17, 21, 29, .5)
+        }
+
+        @media (max-width: 1050px) {
+            .config {
+                grid-template-columns:1fr 1fr
+            }
+
+            .mode-wrap, .k-wrap {
+                grid-column: span 1
+            }
+
+            header {
+                flex-direction: column
+            }
+
+            .mode-toggle {
+                min-width: 0
+            }
+        }
+
+        @media (max-width: 680px) {
+            .app {
+                width: min(100% - 22px, 1220px);
+                padding-top: 20px
+            }
+
+            .config, .search-row, .stats {
+                grid-template-columns:1fr
+            }
+
+            .mode-toggle {
+                grid-template-columns:1fr
+            }
+
+            .run-btn {
+                min-height: 48px
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="app">
+    <header>
+        <div><h1>Satellite Emergency Triage Console</h1>
+            <p class="subtitle">Search satellite imagery with RAG, then run sequential VLM screening for infrastructure
+                stress, landing-zone candidates, and emergency road-runway candidates.</p></div>
+        <div class="status-pill" aria-live="polite"><span class="dot"></span><span id="runStatus">Idle</span></div>
+    </header>
+    <section class="panel config" aria-label="Configuration">
+        <div><label for="ragServer">RAG server URL</label><input id="ragServer" class="mono" type="url"
+                                                                 spellcheck="false" value="http://SERVER_IP:8000"/>
+        </div>
+        <div><label for="vlmServer">VLM server URL</label><input id="vlmServer" class="mono" type="url"
+                                                                 spellcheck="false" value="http://SERVER_IP:8080"/>
+        </div>
+        <div class="mode-wrap"><label>Mission profile</label>
+            <div class="mode-toggle" role="group" aria-label="Analysis mode">
+                <button type="button" class="mode-btn active" data-mode="civil">Civil Response</button>
+                <button type="button" class="mode-btn" data-mode="military">Military / ISR</button>
+                <button type="button" class="mode-btn" data-mode="helicopter_lz">Helicopter LZ</button>
+                <button type="button" class="mode-btn" data-mode="road_runway">Road Runway</button>
+            </div>
+        </div>
+        <div class="k-wrap"><label for="kSelect">k</label><select id="kSelect">
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+        </select></div>
+    </section>
+    <section class="panel search-panel" aria-label="Search">
+        <form id="searchForm" class="search-row"><input id="queryInput" class="query-input" type="text"
+                                                        placeholder="Search imagery, e.g. flooded road, open field, or straight highway"
+                                                        autocomplete="off" required/>
+            <button id="runBtn" class="run-btn" type="submit">Run</button>
+        </form>
+        <div id="chips" class="chips" aria-label="Suggested search queries"></div>
+    </section>
+    <div id="errorBanner" class="error" role="alert"></div>
+    <div id="modeNotice" class="notice"></div>
+    <section class="stats" aria-label="Live statistics">
+        <div class="stat"><span id="statTotal" class="stat-value">0</span><span class="stat-label">Total images</span>
+        </div>
+        <div class="stat"><span id="statFlagged" class="stat-value">0</span><span id="statFlaggedLabel"
+                                                                                  class="stat-label">Flagged</span>
+        </div>
+        <div class="stat"><span id="statUnclear" class="stat-value">0</span><span class="stat-label">Unclear</span>
+        </div>
+        <div class="stat"><span id="statClear" class="stat-value">0</span><span id="statClearLabel" class="stat-label">Clear</span>
+        </div>
+    </section>
+    <section id="resultsGrid" class="grid" aria-live="polite">
+        <div class="empty">Run a search to populate image cards.</div>
+    </section>
+</main>
+<script>
+    const PROFILES = {
+        civil: {
+            flaggedLabel: "Flagged",
+            clearLabel: "Clear",
+            flaggedVerdicts: ["DAMAGED"],
+            clearVerdicts: ["INTACT"],
+            chips: ["bridge", "flooded road", "collapsed structure", "port congestion", "runway obstruction", "industrial fire"],
+            notice: "",
+            system: `You are a disaster response analyst reviewing satellite and aerial imagery.
+Assess the image for visible signs of infrastructure damage or operational stress.
+Look for: structural damage, debris, flooding, fire, smoke, blockages, or degradation.
+Answer in exactly this format:
+VERDICT: [DAMAGED / UNCLEAR / INTACT]
+FINDING: [one sentence, max 15 words]
+Do not include any other text.`,
+            question: "Assess this image for infrastructure damage or stress indicators."
+        },
+        military: {
+            flaggedLabel: "Flagged",
+            clearLabel: "Clear",
+            flaggedVerdicts: ["COMPROMISED"],
+            clearVerdicts: ["OPERATIONAL"],
+            chips: ["airfield", "port facility", "road network", "industrial complex", "logistics hub", "bridge crossing"],
+            notice: "",
+            system: `You are an ISR analyst reviewing satellite and aerial imagery.
+Assess the infrastructure for operational status and strategic indicators.
+Look for: activity signatures, access route integrity, structural readiness, congestion, or damage.
+Answer in exactly this format:
+VERDICT: [COMPROMISED / UNCLEAR / OPERATIONAL]
+FINDING: [one sentence, max 15 words]
+Do not include any other text.`,
+            question: "Assess the operational status and strategic indicators visible in this image."
+        },
+        helicopter_lz: {
+            flaggedLabel: "Candidates",
+            clearLabel: "Unsuitable",
+            flaggedVerdicts: ["CANDIDATE"],
+            clearVerdicts: ["UNSUITABLE"],
+            chips: ["open field", "flat clearing", "sports field", "large parking lot", "farmland clearing", "open terrain near road"],
+            notice: "Screening only: helicopter landing-zone candidates must be verified by qualified personnel using current local data, weather, obstacles, permissions, and field inspection.",
+            system: `You are an emergency response imagery analyst reviewing satellite and aerial imagery.
+Assess whether the image contains a potential helicopter landing zone candidate for human review.
+Look for: open flat-looking clear area, sufficient unobstructed space, nearby access routes,
+absence of visible buildings, trees, wires, vehicles, water, steep terrain, or debris.
+Do not certify safety. Only screen visible imagery for candidate suitability.
+Answer in exactly this format:
+VERDICT: [CANDIDATE / UNCLEAR / UNSUITABLE]
+FINDING: [one sentence, max 15 words]
+Do not include any other text.`,
+            question: "Does this image show a potential helicopter landing zone candidate for human review?"
+        },
+        road_runway: {
+            flaggedLabel: "Candidates",
+            clearLabel: "Unsuitable",
+            flaggedVerdicts: ["CANDIDATE"],
+            clearVerdicts: ["UNSUITABLE"],
+            chips: ["straight highway", "long straight road", "wide paved road", "road through farmland", "empty road", "straight road segment"],
+            notice: "Screening only: road-runway candidates must be verified by aviation/emergency professionals using current conditions, legal constraints, obstacles, traffic, and field inspection.",
+            system: `You are an emergency response imagery analyst reviewing satellite and aerial imagery.
+Assess whether the image contains a possible emergency road-runway candidate for human review.
+Look for: long straight paved road, visible width, clear approaches, minimal intersections,
+low obstruction density, and absence of visible traffic, bridges, wires, sharp curves, or blockages.
+Do not certify operational safety. Only screen visible imagery for candidate suitability.
+Answer in exactly this format:
+VERDICT: [CANDIDATE / UNCLEAR / UNSUITABLE]
+FINDING: [one sentence, max 15 words]
+Do not include any other text.`,
+            question: "Does this image show a possible emergency road-runway candidate for human review?"
+        }
+    };
+    const els = {
+        ragServer: document.getElementById("ragServer"),
+        vlmServer: document.getElementById("vlmServer"),
+        kSelect: document.getElementById("kSelect"),
+        queryInput: document.getElementById("queryInput"),
+        searchForm: document.getElementById("searchForm"),
+        runBtn: document.getElementById("runBtn"),
+        chips: document.getElementById("chips"),
+        errorBanner: document.getElementById("errorBanner"),
+        modeNotice: document.getElementById("modeNotice"),
+        resultsGrid: document.getElementById("resultsGrid"),
+        runStatus: document.getElementById("runStatus"),
+        statTotal: document.getElementById("statTotal"),
+        statFlagged: document.getElementById("statFlagged"),
+        statFlaggedLabel: document.getElementById("statFlaggedLabel"),
+        statUnclear: document.getElementById("statUnclear"),
+        statClear: document.getElementById("statClear"),
+        statClearLabel: document.getElementById("statClearLabel"),
+        modeButtons: Array.from(document.querySelectorAll(".mode-btn"))
+    };
+    let mode = "civil", stats = {total: 0, flagged: 0, unclear: 0, clear: 0}, runToken = 0;
+
+    function trimSlash(url) {
+        return String(url || "").trim().replace(/\/+$/, " ").trim()
+    }
+
+    function absoluteImageUrl(ragServer, imageUrl) {
+        if (!imageUrl) return "";
+        if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+        return `${trimSlash(ragServer)}${imageUrl.startsWith("/") ? "" : "/"}${imageUrl}`
+    }
+
+    function setStatus(t) {
+        els.runStatus.textContent = t
+    }
+
+    function showError(m) {
+        els.errorBanner.textContent = m;
+        els.errorBanner.classList.add("show")
+    }
+
+    function clearError() {
+        els.errorBanner.textContent = "";
+        els.errorBanner.classList.remove("show")
+    }
+
+    function resetStats(total = 0) {
+        stats = {total, flagged: 0, unclear: 0, clear: 0};
+        renderStats()
+    }
+
+    function renderStats() {
+        els.statTotal.textContent = stats.total;
+        els.statFlagged.textContent = stats.flagged;
+        els.statUnclear.textContent = stats.unclear;
+        els.statClear.textContent = stats.clear;
+        els.statFlaggedLabel.textContent = PROFILES[mode].flaggedLabel;
+        els.statClearLabel.textContent = PROFILES[mode].clearLabel
+    }
+
+    function renderChips() {
+        els.chips.replaceChildren();
+        PROFILES[mode].chips.forEach(label => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "chip";
+            chip.textContent = label;
+            chip.addEventListener("click", () => {
+                els.queryInput.value = label;
+                els.queryInput.focus()
+            });
+            els.chips.appendChild(chip)
+        })
+    }
+
+    function setMode(nextMode) {
+        mode = nextMode;
+        els.modeButtons.forEach(btn => btn.classList.toggle("active", btn.dataset.mode === mode));
+        renderChips();
+        renderStats();
+        const notice = PROFILES[mode].notice;
+        els.modeNotice.textContent = notice;
+        els.modeNotice.classList.toggle("show", Boolean(notice))
+    }
+
+    function colorForVerdict(v) {
+        const n = String(v || "").toUpperCase(), p = PROFILES[mode];
+        if (p.flaggedVerdicts.includes(n)) return "red";
+        if (p.clearVerdicts.includes(n)) return "green";
+        return "amber"
+    }
+
+    function updateCounters(v) {
+        const n = String(v || "").toUpperCase(), p = PROFILES[mode];
+        if (p.flaggedVerdicts.includes(n)) stats.flagged++; else if (p.clearVerdicts.includes(n)) stats.clear++; else stats.unclear++;
+        renderStats()
+    }
+
+    function parseVlmText(text) {
+        const vm = String(text || "").match(/VERDICT\s*:\s*(DAMAGED|COMPROMISED|UNCLEAR|INTACT|OPERATIONAL|CANDIDATE|UNSUITABLE)/i),
+            fm = String(text || "").match(/FINDING\s*:\s*([^\n\r]+)/i);
+        return {
+            verdict: vm ? vm[1].toUpperCase() : "UNCLEAR",
+            finding: fm ? fm[1].trim() : "VLM response could not be parsed."
+        }
+    }
+
+    function extractAssistantText(data) {
+        const c = data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? "";
+        return Array.isArray(c) ? c.map(p => typeof p === "string" ? p : p.text || "").join("\n") : String(c || "")
+    }
+
+    function renderCard(result, ragServer) {
+        const card = document.createElement("article");
+        card.className = "card";
+        const imageWrap = document.createElement("div");
+        imageWrap.className = "image-wrap";
+        const img = document.createElement("img");
+        img.alt = result.filename ? `Satellite image ${result.filename}` : `Satellite image rank ${result.rank}`;
+        img.loading = "lazy";
+        img.src = absoluteImageUrl(ragServer, result.image_url);
+        const rank = document.createElement("div");
+        rank.className = "rank";
+        rank.textContent = `#${result.rank ?? "—"}`;
+        imageWrap.append(img, rank);
+        const body = document.createElement("div");
+        body.className = "card-body";
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const filename = document.createElement("span");
+        filename.className = "filename";
+        filename.title = result.filename || "";
+        filename.textContent = result.filename || "unknown";
+        const score = document.createElement("span");
+        const ns = Number(result.score);
+        score.textContent = Number.isFinite(ns) ? ns.toFixed(3) : "—";
+        meta.append(filename, score);
+        const analysis = document.createElement("div");
+        analysis.className = "analysis";
+        const analyzing = document.createElement("div");
+        analyzing.className = "analyzing";
+        const spinner = document.createElement("span");
+        spinner.className = "spinner";
+        const text = document.createElement("span");
+        text.textContent = "analyzing...";
+        analyzing.append(spinner, text);
+        analysis.appendChild(analyzing);
+        body.append(meta, analysis);
+        card.append(imageWrap, body);
+        els.resultsGrid.appendChild(card);
+        return {card, analysis}
+    }
+
+    function setCardVerdict(ref, verdict, finding) {
+        const color = colorForVerdict(verdict);
+        ref.card.classList.remove("red", "amber", "green");
+        ref.card.classList.add(color);
+        ref.analysis.replaceChildren();
+        const badge = document.createElement("div");
+        badge.className = `badge ${color}`;
+        badge.textContent = verdict;
+        const f = document.createElement("p");
+        f.className = "finding";
+        f.textContent = finding || "No concise finding returned.";
+        ref.analysis.append(badge, f)
+    }
+
+    async function fetchModelId(vlmServer) {
+        const r = await fetch(`${trimSlash(vlmServer)}/v1/models`);
+        if (!r.ok) throw new Error(`VLM model fetch failed with HTTP ${r.status}`);
+        const data = await r.json();
+        const first = data?.data?.[0] || data?.models?.[0] || (Array.isArray(data) ? data[0] : null);
+        const id = typeof first === "string" ? first : first?.id;
+        if (!id) throw new Error("No VLM model ID found in /v1/models response.");
+        return id
+    }
+
+    async function searchImages(ragServer, query, k) {
+        const r = await fetch(`${trimSlash(ragServer)}/search`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({query, k})
+        });
+        if (!r.ok) throw new Error(`RAG search failed with HTTP ${r.status}`);
+        const data = await r.json();
+        if (!Array.isArray(data?.results)) throw new Error("RAG search response did not include a results array.");
+        return data.results
+    }
+
+    async function analyzeImage(vlmServer, modelId, ragServer, result) {
+        const prompt = PROFILES[mode];
+        const r = await fetch(`${trimSlash(vlmServer)}/v1/chat/completions`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                model: modelId,
+                messages: [{role: "system", content: prompt.system}, {
+                    role: "user",
+                    content: [{type: "text", text: prompt.question}, {
+                        type: "image_url",
+                        image_url: {url: absoluteImageUrl(ragServer, result.image_url)}
+                    }]
+                }],
+                temperature: .1,
+                max_tokens: 80,
+                chat_template_kwargs: {enable_thinking: false}
+            })
+        });
+        if (!r.ok) throw new Error(`VLM analysis failed with HTTP ${r.status}`);
+        return parseVlmText(extractAssistantText(await r.json()))
+    }
+
+    async function runSearch(e) {
+        e.preventDefault();
+        const thisRun = ++runToken, ragServer = trimSlash(els.ragServer.value),
+            vlmServer = trimSlash(els.vlmServer.value), query = els.queryInput.value.trim(),
+            k = Number(els.kSelect.value);
+        if (!query) return;
+        clearError();
+        resetStats(0);
+        els.resultsGrid.replaceChildren();
+        els.runBtn.disabled = true;
+        setStatus("Searching");
+        let results, modelId;
+        try {
+            [results, modelId] = await Promise.all([searchImages(ragServer, query, k), fetchModelId(vlmServer)])
+        } catch (error) {
+            if (thisRun !== runToken) return;
+            showError(error.message || "RAG search or VLM model fetch failed.");
+            els.resultsGrid.innerHTML = '<div class="empty">No results loaded.</div>';
+            setStatus("Error");
+            els.runBtn.disabled = false;
+            return
+        }
+        if (thisRun !== runToken) return;
+        resetStats(results.length);
+        if (results.length === 0) {
+            els.resultsGrid.innerHTML = '<div class="empty">Search completed with zero images.</div>';
+            setStatus("Complete");
+            els.runBtn.disabled = false;
+            return
+        }
+        const refs = results.map(r => renderCard(r, ragServer));
+        setStatus(`Analyzing 0/${results.length}`);
+        for (let i = 0; i < results.length; i++) {
+            if (thisRun !== runToken) return;
+            let parsed;
+            try {
+                parsed = await analyzeImage(vlmServer, modelId, ragServer, results[i])
+            } catch (_) {
+                parsed = {verdict: "UNCLEAR", finding: "Analysis failed; image requires manual review."}
+            }
+            setCardVerdict(refs[i], parsed.verdict, parsed.finding);
+            updateCounters(parsed.verdict);
+            setStatus(`Analyzing ${i + 1}/${results.length}`)
+        }
+        if (thisRun === runToken) {
+            setStatus("Complete");
+            els.runBtn.disabled = false
+        }
+    }
+
+    els.modeButtons.forEach(btn => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
+    els.searchForm.addEventListener("submit", runSearch);
+    setMode(mode);
+</script>
+</body>
+</html>
